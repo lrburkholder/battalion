@@ -56,12 +56,25 @@ through BTN-55 deliver the implementation on feature branches. Until these
 changes merge, the existing LiteLLM model-string configuration and BTN-35 call
 evidence remain the shipped baseline.
 
+### EXE-016 direct inference
+
+Each role can select `transport: execit` on Python 3.14 with the pinned
+`0.1.0.dev0` wheel. Omission selects LiteLLM. Setup, including its bounded
+connectivity probe, and execution honor the same [target and credential
+rules](docs/getting-started.md#execit-development-wheel). No fallback is
+permitted. Unsupported mandatory locality or spending constraints prevent
+Run admission. Role policy, budgets, supervision and persistence stay in
+Battalion. ExecIt may retry only a verified pre-send failure within the
+configured allowance. Stream callbacks receive ordered `reasoning` and
+`token` events. Only content enters role parsing. A failed or interrupted
+request routes to infrastructure interrupt 5 without replay.
+
 ### BTN-52 configuration and setup
 
 `NodeLLMConfig` retains `model`, `temperature`, `max_retries`, and non-secret
 `extra_params`, and adds `endpoint_url`, `backend`, `inference_location`
 (`local`, `remote`, `unknown`), `canonical_model_family`, `api_key_env`, and
-optional `keyless`. LiteLLM remains the transport boundary; endpoint fields are
+optional `keyless`. For the default LiteLLM transport, endpoint fields are
 forwarded identically for setup, streaming, and non-streaming calls. Legacy
 `extra_params.api_base` migrates to `endpoint_url`. A model-only override retains
 transport settings but clears a changed model's prior family assertion.
@@ -104,7 +117,7 @@ BTN-55 applies the same cost-policy boundary to this optional backend.
 
 ### BTN-54 resolved inference identity and diversity provenance
 
-Each newly completed LLM call writes execution-record schema `1.9` evidence
+Each newly completed LLM call writes execution-record schema `1.10` evidence
 that separates Battalion's `requested_model` from an explicitly reported
 `response_model`, plus configured `backend`, non-secret `endpoint_url`, and
 `inference_location`. Router evidence is retained only when emitted by the
@@ -509,8 +522,8 @@ append-only review-decision evidence.
 
 ### Durable execution record
 
-`execution_record.schema_version` is `1.9`; persisted
-`1.0` through `1.8` records remain readable. Each role-node attempt appends one
+`execution_record.schema_version` is `1.10`. Persisted
+`1.0` through `1.9` records remain readable. Each role-node attempt appends one
 record containing a stable execution identifier, role and graph phase, model
 identity, start/end timestamps, outcome, bounded input references, and an
 output reference or Reviewer verdict. Reviewer records link the clean-tree
@@ -535,6 +548,13 @@ contents into `RunState`. Input references are likewise bounded pointers to
 persisted state or workspace artifacts. The record is part of `RunState`, so
 normal JSON save/load and graph pause/resume preserve the same evidence without
 a second persistence or resumption path.
+
+Version `1.10` identifies the transport and permits nullable token counters.
+Each started ExecIt request records one logical call with its attempt count,
+outcome, reported identity when available and independent usage completeness.
+Interrupted observations can be partial. Each direction with any missing
+count totals to unknown. A preflight failure records zero attempts in the
+error and creates no call. ExecIt dev0 provides no monetary evidence.
 
 Version `1.9` adds the bounded `architect_handoff_candidate` as semantic output
 evidence distinct from artifact provenance. It is captured only after a validated
@@ -733,7 +753,7 @@ warranted.
 | 2 | Out-of-scope write attempt | Node tries to write outside its declared write scope | Hard block, mechanical check, no LLM judgment involved |
 | 3 | Budget exceeded | Tracked per graph run (whole ticket), not per node | Pause, show spend/turns so far, ask to continue/adjust/stop |
 | 4 | Role-definition edit | Any action modifying a Battalion role/node definition | Always interrupt, no exceptions in v1 |
-| 5 | Infra failure | Node crash, malformed state, malformed or contract-violating role output, or LiteLLM call fails after retries | Separate handling path — not folded into triggers 1 or 3; surfaces as a distinct failure state, not a judgment escalation |
+| 5 | Infra failure | Node crash, malformed state, malformed or contract-violating role output, or inference fails after any permitted retries | Separate handling path — not folded into triggers 1 or 3; surfaces as a distinct failure state, not a judgment escalation |
 | 6 | Manual checkpoint | User declares a checkpoint on the ticket/run config (e.g. "pause after Architect") independent of any system-detected condition | Graph pauses unconditionally at the declared point, regardless of whether any other trigger fired |
 
 ADR-0024's extension of trigger #5 for runtime inference identity or zero-cost

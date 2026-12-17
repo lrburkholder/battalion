@@ -399,8 +399,13 @@ class LLMCallCost(BaseModel):
 
     call_id: str = Field(min_length=1, max_length=200)
     model: str = Field(min_length=1, max_length=500)
-    input_tokens: int = Field(ge=0)
-    output_tokens: int = Field(ge=0)
+    input_tokens: int | None = Field(ge=0)
+    output_tokens: int | None = Field(ge=0)
+    transport: Literal["litellm", "execit"] | None = None
+    attempts: int | None = Field(default=None, ge=1)
+    outcome: Literal["completed", "failed", "cancelled"] | None = None
+    input_completeness: Literal["complete", "partial", "unknown"] | None = None
+    output_completeness: Literal["complete", "partial", "unknown"] | None = None
     cost: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
     cost_currency: str | None = Field(
         default=None, pattern=r"^[A-Z]{3}$"
@@ -534,18 +539,25 @@ class ExecutionRecord(BaseModel):
     """Separately versioned history for all node attempts in a run."""
 
     schema_version: Literal[
-        "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"
-    ] = "1.9"
+        "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"
+    ] = "1.10"
     node_executions: list[NodeExecution] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def validate_handoff_version(self) -> Self:
-        if self.schema_version != "1.9" and any(
+    def validate_evidence_version(self) -> Self:
+        if self.schema_version not in ("1.9", "1.10") and any(
             attempt.architect_handoff_candidate is not None or attempt.verified_scoped_writes
             or attempt.artifact_target_contract_id is not None
             for attempt in self.node_executions
         ):
-            raise ValueError("Architect candidate storage requires execution-record schema 1.9")
+            raise ValueError("Architect candidate storage requires execution-record schema 1.9 or later")
+        if self.schema_version != "1.10" and any(
+            call.input_tokens is None or call.output_tokens is None
+            or call.transport is not None or call.attempts is not None or call.outcome is not None
+            or call.input_completeness is not None or call.output_completeness is not None
+            for attempt in self.node_executions for call in attempt.llm_calls
+        ):
+            raise ValueError("Transport and nullable usage evidence require execution-record schema 1.10")
         return self
 
 

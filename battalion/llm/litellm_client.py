@@ -16,49 +16,13 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from battalion.execution import record_llm_call, record_stream_observation
-from battalion.llm.configuration import (
-    ModelDiversityError, NodeLLMConfig, validate_model_diversity,
+# Keep the original imports available to existing Python callers.
+from battalion.llm.client import (
+    CostPolicyViolation, InfraFailure, InferenceIdentityContradiction,
+    ModelDiversityError, NodeLLMConfig, build_node_configs, call_llm,
 )
 from battalion.llm.cost_policy import active_cost_policy, nonzero_cost_violation
 from battalion.state.models import CostSource, LLMCallCost
-
-
-class InfraFailure(Exception):
-    """Raised when an LLM call fails after exhausting configured retries.
-    Distinct from a raw provider exception so graph wiring (BTN-7/BTN-8)
-    can route this to interrupt trigger #5 rather than crashing."""
-
-    def __init__(self, node_name: str, model: str, attempts: int, last_error: Exception):
-        self.node_name = node_name
-        self.model = model
-        self.attempts = attempts
-        self.last_error = last_error
-        super().__init__(
-            f"LLM call for node '{node_name}' (model={model}) failed after "
-            f"{attempts} attempt(s): {last_error}"
-        )
-
-
-class InferenceIdentityContradiction(InfraFailure):
-    """Provider evidence disproves an admitted Driver/Reviewer distinction."""
-
-
-class CostPolicyViolation(InfraFailure):
-    """A provider reported paid inference inside a zero-cost run."""
-
-
-def build_node_configs(raw: dict[str, dict]) -> dict[str, NodeLLMConfig]:
-    """Build per-node LLM configs from plain config data (e.g. loaded from
-    a config file). Nodes never hardcode their own model.
-    
-    Raises:
-        ModelDiversityError: If driver and reviewer models are the same.
-    """
-    configs = {node: NodeLLMConfig(**cfg) for node, cfg in raw.items()}
-    
-    validate_model_diversity(configs)
-    
-    return configs
 
 
 _litellm_silenced = False
@@ -241,6 +205,7 @@ def _record_response_cost(response: Any, config: NodeLLMConfig) -> str | None:
     record_llm_call(
         LLMCallCost(
             call_id=f"llm-{uuid4()}",
+            transport="litellm",
             model=response_model or config.model,
             input_tokens=input_tokens or 0,
             output_tokens=output_tokens or 0,
@@ -338,11 +303,11 @@ def _completion_streaming(
     )
 
 
-def call_llm(
+def complete(
     node_name: str,
     config: NodeLLMConfig,
     messages: list[dict[str, str]],
-    completion_fn: Callable[..., Any] = _default_completion_fn,
+    completion_fn: Callable[..., Any] | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     backoff_seconds: float = 0.0,
     on_stream: Callable[[dict], None] | None = None,
@@ -354,6 +319,8 @@ def call_llm(
     streamed chunk (content + reasoning tokens) is forwarded to on_stream
     as an event dict; the fully-assembled response is still returned so the
     caller's content-extraction path is unchanged."""
+    if completion_fn is None:
+        completion_fn = _default_completion_fn
     max_attempts = config.max_retries + 1
     last_error: Exception | None = None
 

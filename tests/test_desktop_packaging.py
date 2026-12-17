@@ -52,6 +52,7 @@ def test_desktop_packaging_contract_is_reproducible():
     assert deployment["nuitka"]["mode"] == "standalone"
     assert "--nofollow-import-to=battalion.graph" in deployment["nuitka"]["extra_args"]
     assert "--nofollow-import-to=litellm" in deployment["nuitka"]["extra_args"]
+    assert "--nofollow-import-to=execit" in deployment["nuitka"]["extra_args"]
     assert "--nofollow-import-to=langgraph" in deployment["nuitka"]["extra_args"]
     assert "--noinclude-pytest-mode=nofollow" in deployment["nuitka"]["extra_args"]
     assert (

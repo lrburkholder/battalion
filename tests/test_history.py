@@ -150,6 +150,17 @@ def test_unrecognized_projection_requires_explicit_replacement(history_project, 
     assert path.read_bytes() == original
 
 
+def test_missing_counter_keeps_only_that_direction_unknown_in_mixed_history(history_project):
+    root, path, state = history_project
+    state.execution_record.node_executions[0].llm_calls.append(LLMCallCost(
+        call_id="partial", model="openai/test", input_tokens=0, output_tokens=None,
+        transport="execit", attempts=1, outcome="completed",
+    ))
+    persisted_checkpoint(path, state)
+    [group] = query_history(root, dimension="model")["groups"]
+    assert (group["input_tokens"], group["output_tokens"]) == (10, None)
+
+
 def test_analytics_counts_attempts_once_and_separates_cost_evidence(history_project):
     root, path, state = history_project
     attempt = state.execution_record.node_executions[0]

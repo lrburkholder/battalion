@@ -373,6 +373,19 @@ def test_assessment_records_provider_model_and_sourced_token_cost_evidence() -> 
     assert assessment.provenance.usage.cost_source.value == "provider-reported"
 
 
+def test_tactician_preserves_unknown_execit_usage_and_provider_identity():
+    response = _response()
+    response.update(model=None, usage={"prompt_tokens": 0, "completion_tokens": None})
+    assessment = run_tactician(
+        _uncertain_input(), NodeLLMConfig(model="openai/test", transport="execit"),
+        registry=DEFAULT_WORKFLOW_RECIPE_REGISTRY, call_llm_fn=lambda *_: response,
+    )
+    assert assessment.provenance.provider_model is None
+    assert assessment.provenance.usage.input_tokens == 0
+    assert assessment.provenance.usage.output_tokens is None
+    assert assessment.provenance.usage.cost is None
+
+
 def test_assessment_identity_is_stable_for_identical_input_output_and_provenance() -> None:
     def fake_call(*_args):
         return _response()

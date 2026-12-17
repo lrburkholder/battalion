@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal, localcontext
 
+from battalion.llm.usage import sum_tokens
 from battalion.state.models import RunState
 
 
@@ -245,8 +246,8 @@ def aggregate_attempts(rows: list[dict], dimension: str) -> dict:
             "reviews": dict(Counter(row["review"] or "unknown" for row in attempts)),
             "observed_calls": len(calls),
             "attempts_without_call_evidence": sum(not row["calls"] for row in attempts),
-            "input_tokens": sum(call["input_tokens"] for call in calls) if calls else None,
-            "output_tokens": sum(call["output_tokens"] for call in calls) if calls else None,
+            "input_tokens": sum_tokens(call["input_tokens"] for call in calls) if calls else None,
+            "output_tokens": sum_tokens(call["output_tokens"] for call in calls) if calls else None,
             "costs": cost_totals(calls),
             "unknown_cost_calls": sum(call["cost"] is None for call in calls),
             "duration_seconds": sum(durations) if durations else None,

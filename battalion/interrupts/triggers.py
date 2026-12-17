@@ -5,7 +5,7 @@ The 6 v1 interrupt triggers:
 2. Out-of-scope write attempt (defense-in-depth, structurally prevented)
 3. Budget exceeded (per-graph-run)
 4. Role-definition edit (any modification to Battalion role definitions)
-5. Infra failure (node crash, malformed state, LiteLLM failure after retries)
+5. Infra failure (node crash, malformed state, inference failure after permitted retries)
 6. Manual checkpoint (user-declared pause point)
 
 Each trigger check returns True if the trigger should fire, False otherwise.
@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from battalion.llm.litellm_client import InfraFailure
+from battalion.llm.client import InfraFailure
 from battalion.nodes.errors import RoleOutputError
 from battalion.scope.tool_binding import ScopeViolationError
 from battalion.state.models import CheckpointType, RunState, RunStatus
@@ -155,7 +155,7 @@ def check_infra_failure(error: Exception | None = None) -> tuple[bool, str]:
     """Check trigger #5: Infra failure.
     
     Distinct handling path — not folded into triggers #1 or #3.
-    Fires when a node crash, malformed state, or LiteLLM call fails after
+    Fires when a node crash, malformed state, or model call fails after
     retries (InfraFailure exception), or a role returns malformed, empty, or
     contract-violating provider output (RoleOutputError).
     

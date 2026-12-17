@@ -13,7 +13,7 @@ from typing import Callable
 from battalion.execution import (
     record_review_decision, record_reviewer_workspace, record_test_execution,
 )
-from battalion.llm.litellm_client import NodeLLMConfig, call_llm
+from battalion.llm.client import NodeLLMConfig, call_llm
 from battalion.llm.response import extract_content
 from battalion.nodes.errors import RoleOutputError, WriteScopeMisconfigured
 from battalion.prompts.loader import load_system_prompt

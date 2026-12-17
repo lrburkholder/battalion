@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from decimal import Decimal
 
+from battalion.llm.usage import display_tokens, sum_tokens
 from battalion.actors import format_actor_attribution
 from battalion.admission_presentation import render_workflow_admission_history
 from battalion.artifact_target_presentation import render_artifact_target_handoff
@@ -78,8 +79,8 @@ def render_run(run: ProjectRunInspection, worker: WorkerRecord | None = None) ->
         f"State contract: {inspection.state_version}",
         f"Legacy identifier: {'yes' if entry.legacy_id else 'no'}",
         f"Node attempts: {len(executions)}",
-        f"Tokens: {sum(call.input_tokens for call in calls)} input / "
-        f"{sum(call.output_tokens for call in calls)} output",
+        f"Tokens: {display_tokens(sum_tokens(call.input_tokens for call in calls))} input / "
+        f"{display_tokens(sum_tokens(call.output_tokens for call in calls))} output",
         f"Cost: {_aggregate_cost(calls)}",
         f"Worker: {_worker_summary(worker, allow_replay=recovery is None or recovery.disposition == 'recoverable')}",
     ]
@@ -296,8 +297,8 @@ def _render_call(call: LLMCallCost) -> str:
     else:
         cost = f"{call.cost} {call.cost_currency} · source={call.cost_source.value}"
     return (
-        f"- {call.call_id} · model={call.model} · input={call.input_tokens} · "
-        f"output={call.output_tokens} · cost={cost}"
+        f"- {call.call_id} · model={call.model} · input={display_tokens(call.input_tokens)} · "
+        f"output={display_tokens(call.output_tokens)} · cost={cost}"
     )
 
 

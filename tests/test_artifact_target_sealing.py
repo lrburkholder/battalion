@@ -42,7 +42,7 @@ def test_real_architect_candidate_survives_restart_and_seals_at_manual_pause(han
     attempt = before.execution_record.node_executions[-1]
     assert attempt.architect_handoff_candidate is not None
     assert attempt.outcome == "interrupted"
-    assert before.execution_record.schema_version == "1.9"
+    assert before.execution_record.schema_version == "1.10"
     assert before.interrupt_log[-1].trigger == "manual-checkpoint"
     original_admission = before.workflow_admission.model_dump_json()
     result = _seal(command, path)
