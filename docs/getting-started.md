@@ -216,8 +216,8 @@ desktop application.
 
 ### Local and custom inference endpoints
 
-Existing plain `provider/model` configurations still work. All inference
-continues through LiteLLM; Battalion does not install or start model servers.
+Existing `provider/model` configurations continue through LiteLLM by default.
+Battalion does not install or start model servers.
 
 Each role can also specify `endpoint_url`, `backend` (an optional server name),
 `inference_location` (`local`, `remote`, or `unknown`),
@@ -319,6 +319,67 @@ reference. Use `--keyless driver=true` for an explicitly unauthenticated remote
 server; `false` disables automatic keyless detection and `auto` restores it.
 URLs cannot contain user info, query strings, or fragments. Inline API keys and
 authentication headers in `extra_params` are rejected.
+
+### ExecIt development wheel
+
+On this branch, install the unpublished `0.1.0.dev0` wheel alongside the
+Battalion extra in a Python 3.14 environment. From the Battalion checkout
+with the ExecIt checkout beside it, run the following command after building
+the wheel in ExecIt.
+
+```powershell
+python -m pip install -e ".[execit]" ../ExecIt/dist/execit-0.1.0.dev0-py3-none-any.whl
+```
+
+Use `--transport architect=execit` in `battalion setup` or set `transport` in
+YAML. Other roles retain their own settings. For example, this configuration
+uses an existing Ollama server for all four roles. Replace the model tags
+only with installed, supported tags and keep Driver and Reviewer distinct.
+
+```yaml
+models:
+  default:
+    transport: execit
+    model: ollama/qwen2.5:0.5b
+    endpoint_url: http://127.0.0.1:11434/v1
+    inference_location: local
+    canonical_model_family: qwen2.5
+    extra_params: {timeout: 90}
+  reviewer:
+    transport: execit
+    model: ollama/qwen3.5:4b
+    endpoint_url: http://127.0.0.1:11434/v1
+    inference_location: local
+    canonical_model_family: qwen3.5
+    extra_params: {timeout: 90}
+```
+
+| Model | Endpoint | Authentication |
+| --- | --- | --- |
+| `openai/<chat-model>` | Omit `endpoint_url` | `OPENAI_API_KEY` |
+| `ollama/qwen2.5:0.5b`, `ollama/qwen3.5:4b`, `ollama/qwen3.5:9b` | `http://127.0.0.1:11434/v1` | Keyless |
+| `groq/openai/gpt-oss-20b` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` |
+
+For the same Ollama tags, `ollama_chat/` with native base
+`http://localhost:11434` or `http://127.0.0.1:11434` maps to the exact
+loopback URL above. ExecIt uses Chat Completions and requests disabled
+reasoning on Qwen3.5 and Groq. Hosted roles can set `api_key_env` to
+override the variable name. Setup and runtime resolve its current value.
+`--no-validate` skips the live probe. The normal probe requests one output
+token per distinct target and hosted requests may incur charges.
+
+ExecIt accepts `temperature` and the extra parameters `top_p`, `timeout`
+(seconds, default 30), and either `max_tokens` or `max_completion_tokens`.
+Use `max_retries` to bound retries after a verified connection failure
+before any request bytes were sent. Other failures stop immediately.
+Unsupported targets, settings and credentials fail without switching to
+LiteLLM. Use the default transport for custom routers and other providers.
+
+**Cost policy.** ExecIt dev0 cannot enforce `local-only` or `free-only`.
+Battalion rejects a Run that combines either policy with an ExecIt target.
+The default `paid-capable` policy permits charges on hosted targets.
+Loopback alone cannot verify where inference runs. ExecIt reports no
+monetary amounts, so a missing charge stays unknown even for local calls.
 
 ### FreeLLMAPI
 

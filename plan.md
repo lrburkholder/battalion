@@ -179,7 +179,7 @@ ADR-0007, ADR-0023, and ADR-0035 record those requirements.
 ## Architecture overview
 
 Battalion is a LangGraph `StateGraph` with four roles, Pydantic models as its
-single state contract, LiteLLM as its model boundary, and Typer as its CLI. Run
+single state contract, per-role model access, and Typer as its CLI. Run
 state persists as local JSON. Each writing node receives tools constrained to
 its declared paths, so write authority is established when the graph is built.
 
@@ -244,7 +244,9 @@ battalion/
     triggers.py           # six v1 interrupt checks
     budget.py             # per-run budget tracking
   llm/
-    litellm_client.py     # per-node model configuration and invocation
+    client.py             # per-role dispatch and infrastructure failures
+    litellm_client.py     # default transport and custom routers
+    execit_client.py      # optional pinned direct inference adapter
 
 benchmarks/desktop/        # shared disposable framework-spike control case
 tests/                    # unit and end-to-end acceptance tests
@@ -253,7 +255,7 @@ tests/                    # unit and end-to-end acceptance tests
 
 Dependencies point toward application policy. The CLI delegates run, resume,
 inspection, costs, and persistence to `battalion.application`; future graphical
-clients must use the same boundary. Filesystem, network, LiteLLM, and LangGraph
+clients must use the same boundary. Filesystem, network, inference, and LangGraph
 wiring remain boundary concerns, while role intent and state invariants do not
 depend on a presentation transport.
 
@@ -419,6 +421,12 @@ BTN-57 is independent Pages presentation work built on BTN-18, BTN-42, BTN-43,
 and BTN-56. It adds canonical icons and deterministic, credential-free
 screenshots of shipped desktop workflows. It coordinates layout with BTN-50 but
 does not absorb badge or repository-health claims.
+
+The EXE-016 branch adds [optional ExecIt inference](docs/getting-started.md#execit-development-wheel)
+under the [ADR-0024 amendment](docs/adrs/adr0024.md#exe-016-branch-amendment).
+Execution records advance to 1.10 for nullable token counts, attempt counts,
+outcomes and usage completeness. Setup and role calls use the same target
+mapping. The default LiteLLM path continues to support existing configurations.
 
 BTN-51 through BTN-55 define an architecture-first inference-target and cost
 policy, then sequence endpoint-aware local setup, optional FreeLLMAPI support,

@@ -24,7 +24,7 @@ from pydantic import (
     model_validator,
 )
 
-from battalion.llm.litellm_client import NodeLLMConfig, call_llm
+from battalion.llm.client import NodeLLMConfig, call_llm
 from battalion.llm.response import extract_content
 from battalion.prompts.loader import load_system_prompt, prompt_contract_version
 from battalion.state.models import CostSource
@@ -137,7 +137,7 @@ class TacticianProvenance(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
 
     configured_model: str = Field(min_length=1, max_length=500)
-    provider_model: str = Field(min_length=1, max_length=500)
+    provider_model: str | None = Field(min_length=1, max_length=500)
     prompt_contract_version: str = Field(min_length=1, max_length=100)
     prompt_sha256: str = Field(min_length=64, max_length=64)
     temperature: float
@@ -151,8 +151,8 @@ class TacticianUsageEvidence(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    input_tokens: int = Field(ge=0)
-    output_tokens: int = Field(ge=0)
+    input_tokens: int | None = Field(ge=0)
+    output_tokens: int | None = Field(ge=0)
     cost: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
     cost_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     cost_source: CostSource = CostSource.UNKNOWN
@@ -346,8 +346,8 @@ def run_tactician(
     )
     provenance = TacticianProvenance(
         configured_model=llm_config.model,
-        provider_model=(
-            _response_value(response, "model", llm_config.model) or llm_config.model
+        provider_model=_response_value(response, "model") or (
+            None if llm_config.transport == "execit" else llm_config.model
         ),
         prompt_contract_version=prompt_contract_version("tactician"),
         prompt_sha256=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
@@ -434,8 +434,8 @@ def _usage_evidence(response: Any) -> TacticianUsageEvidence:
         else CostSource.UNKNOWN
     )
     return TacticianUsageEvidence(
-        input_tokens=input_tokens or 0,
-        output_tokens=output_tokens or 0,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
         cost=str(cost) if cost is not None else None,
         cost_currency=(currency or "USD") if cost is not None else None,
         cost_source=source,

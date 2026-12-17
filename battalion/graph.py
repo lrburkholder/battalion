@@ -46,7 +46,7 @@ from battalion.interrupts.triggers import (
     check_budget_exceeded_trigger,
     log_interrupt,
 )
-from battalion.llm.litellm_client import InfraFailure, InferenceIdentityContradiction
+from battalion.llm.client import InfraFailure, InferenceIdentityContradiction
 from battalion.nodes.errors import RoleContractViolation, RoleOutputError
 from battalion.execution import ExecutionCapture
 from battalion.artifact_target_runtime import ArtifactTargetGateRejected, admit_driver_attempt

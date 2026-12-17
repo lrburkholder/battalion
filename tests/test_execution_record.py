@@ -124,7 +124,7 @@ def test_complete_graph_run_records_every_node_and_artifact(tmp_path, stub_graph
 
 
 def test_execution_record_format_is_versioned_and_validated():
-    assert ExecutionRecord().schema_version == "1.9"
+    assert ExecutionRecord().schema_version == "1.10"
     assert ExecutionRecord(schema_version="1.0").schema_version == "1.0"
     assert ExecutionRecord(schema_version="1.1").schema_version == "1.1"
     assert ExecutionRecord(schema_version="1.2").schema_version == "1.2"
@@ -134,8 +134,21 @@ def test_execution_record_format_is_versioned_and_validated():
     assert ExecutionRecord(schema_version="1.6").schema_version == "1.6"
     assert ExecutionRecord(schema_version="1.7").schema_version == "1.7"
     assert ExecutionRecord(schema_version="1.8").schema_version == "1.8"
+    assert ExecutionRecord(schema_version="1.9").schema_version == "1.9"
     with pytest.raises(ValidationError):
         ExecutionRecord(schema_version="2.0")
+
+
+def test_pre_execit_execution_record_cannot_claim_transport_or_unknown_usage():
+    call = {"call_id": "test", "model": "openai/test", "input_tokens": 0, "output_tokens": 1}
+    attempt = {
+        "execution_id": "node-legacy", "role": "architect", "phase": "architect",
+        "model_identity": "legacy-model", "started_at": "2026-08-01T00:00:00Z",
+        "ended_at": "2026-08-01T00:00:01Z", "outcome": "succeeded",
+    }
+    for fields in ({"output_tokens": None}, {"transport": "execit"}):
+        with pytest.raises(ValidationError, match="schema 1.10"):
+            ExecutionRecord(schema_version="1.9", node_executions=[dict(attempt, llm_calls=[call | fields])])
 
 
 def test_pre_btn54_execution_record_remains_readable_without_identity_fields():

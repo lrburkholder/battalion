@@ -11,7 +11,7 @@ from typing import Any, Callable
 from pydantic import ValidationError
 
 from battalion.intel.models import AcceptedInstinct, CandidateInstinct
-from battalion.llm.litellm_client import NodeLLMConfig, call_llm
+from battalion.llm.client import NodeLLMConfig, call_llm
 from battalion.llm.response import extract_content
 from battalion.prompts.loader import load_system_prompt
 from battalion.state.models import RunState, RunStatus

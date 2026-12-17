@@ -147,7 +147,7 @@ configuration.
 | --- | --- | --- |
 | `MissingApiKey` | Set the provider's named environment variable using your approved secret process, then rerun setup. | A `.env` file is not loaded automatically. Never put the key in YAML, model names, tickets, or transcripts. |
 | Connection refused, endpoint unavailable, or timeout | Confirm the intended runtime is running, the model exists, and approved network access works. | A local-looking model name does not prove that the endpoint is local, private, or free. |
-| Unknown provider/model | Check the exact provider/model identifier supported by your installed runtime and LiteLLM version. | Credentials do not fix an invalid model name. |
+| Unknown provider/model | Check the provider/model identifier and endpoint against the configured transport. ExecIt requires its pinned wheel and an explicit supported route. | Credentials do not fix an invalid model name. |
 | Authentication, quota, or capability error | Fix the account, quota, endpoint, or model selection and retry validation. | Validation performs a real request and may cost money. |
 | Driver and Reviewer use the same model | Select different model identifiers and rerun setup. | Do not bypass Battalion's model-diversity check. |
 

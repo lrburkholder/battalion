@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from battalion.llm.litellm_client import NodeLLMConfig, call_llm
+from battalion.llm.client import NodeLLMConfig, call_llm
 from battalion.execution import record_role_result
 from battalion.nodes.errors import RoleContractViolation, RoleOutputError, WriteScopeMisconfigured
 from battalion.prompts.loader import load_system_prompt

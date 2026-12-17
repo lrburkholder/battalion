@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from battalion.llm.usage import sum_tokens
 from battalion.artifact_targets import ArchitectHandoffCandidate
 from battalion.prompts.loader import load_prompt_template, prompt_contract_version
 from battalion.role_results import (
@@ -551,7 +552,7 @@ class ExecutionCapture:
         )
         record = new_state.execution_record.model_copy(
             update={
-                "schema_version": "1.9",
+                "schema_version": "1.10",
                 "node_executions": [
                     item for item in new_state.execution_record.node_executions
                     if item.execution_id != self.execution_id
@@ -575,7 +576,7 @@ class ExecutionCapture:
             artifact_target_contract_id=self.artifact_target_contract_id,
         )
         record = state.execution_record.model_copy(update={
-            "schema_version": "1.9",
+            "schema_version": "1.10",
             "node_executions": [*state.execution_record.node_executions, execution],
         })
         return state.model_copy(update={"execution_record": record})
@@ -630,7 +631,7 @@ def record_scoped_write(target: Path) -> None:
 
 
 def record_llm_call(call: LLMCallCost) -> None:
-    """Attach one provider completion's usage to the active node execution."""
+    """Attach one logical inference call's evidence to the active node execution."""
     capture = _ACTIVE_CAPTURE.get()
     if capture is not None:
         capture.llm_calls.append(call)
@@ -751,8 +752,8 @@ def summarize_costs(record: ExecutionRecord) -> dict[str, object]:
         for call in execution.llm_calls:
             phase["models"].add(call.model)
             phase["calls"] += 1
-            phase["input_tokens"] += call.input_tokens
-            phase["output_tokens"] += call.output_tokens
+            phase["input_tokens"] = sum_tokens((phase["input_tokens"], call.input_tokens))
+            phase["output_tokens"] = sum_tokens((phase["output_tokens"], call.output_tokens))
             if call.cost is None:
                 phase["unknown_cost_calls"] += 1
                 continue
@@ -789,8 +790,8 @@ def summarize_costs(record: ExecutionRecord) -> dict[str, object]:
             total_sources.setdefault(currency, set()).add(call.cost_source.value)
     return {
         "calls": sum(item["calls"] for item in ordered),
-        "input_tokens": sum(item["input_tokens"] for item in ordered),
-        "output_tokens": sum(item["output_tokens"] for item in ordered),
+        "input_tokens": sum_tokens(item["input_tokens"] for item in ordered),
+        "output_tokens": sum_tokens(item["output_tokens"] for item in ordered),
         "streamed_reasoning_characters": sum(
             item["streamed_reasoning_characters"] for item in ordered
         ),

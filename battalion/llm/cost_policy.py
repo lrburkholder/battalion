@@ -75,6 +75,12 @@ def validate_cost_policy(
         return
     observed_at = now or datetime.now(timezone.utc)
     for role, target in _effective_targets(models).items():
+        # dev0 explicitly rejects mandatory locality and zero-cost constraints.
+        # Reject the whole Run before an earlier role can spend or write.
+        if target.transport == "execit":
+            raise InferencePolicyError(
+                f"{role} uses ExecIt 0.1.0.dev0, which cannot enforce {policy.value}."
+            )
         verified_local = (
             target.inference_location == "local"
             and target.cost_classification == "local"

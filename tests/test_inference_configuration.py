@@ -21,6 +21,7 @@ from battalion.llm.litellm_client import InfraFailure, call_llm
     pytest.param({"endpoint_url": "http://localhost\\@remote.test"}, id="ambiguous-host"),
     pytest.param({"api_key_env": "bearer credential"}, id="credential-value"),
     pytest.param({"api_key_env": "SERVER_TOKEN", "keyless": True}, id="conflicting-auth"),
+    pytest.param({"transport": "automatic"}, id="no-fallback"),
     pytest.param({"inference_location": "on-prem"}, id="classification"),
     pytest.param({"endpoint_url": "http://192.168.1.10:8000/v1", "inference_location": "local"}, id="lan-is-not-same-host"),
     pytest.param({"extra_params": {"api_key": "credential"}}, id="inline-key"),
@@ -144,6 +145,20 @@ def test_model_override_preserves_transport_but_clears_stale_family(tmp_path, mo
     assert config.inference_location == "remote"
     assert config.temperature == 0.7
     assert config.canonical_model_family is None
+
+
+def test_selected_execit_requires_pinned_distribution_before_call_or_save(tmp_path, monkeypatch):
+    from battalion.setup import run_setup
+
+    monkeypatch.setattr("battalion.llm.execit_client.version", lambda name: "0.0.0.dev0")
+    target = NodeLLMConfig(transport="execit", model="openai/gpt-4o-mini")
+    with pytest.raises(InfraFailure, match="0.1.0.dev0") as failure:
+        call_llm("architect", target, [{"role": "user", "content": "hello"}])
+    assert failure.value.attempts == 0
+    path = tmp_path / "config.yaml"
+    with pytest.raises(InferenceConfigurationError, match="0.1.0.dev0"):
+        run_setup(path, node_overrides={"architect": asdict(target)}, validate=False)
+    assert not path.exists()
 
 
 def test_legacy_endpoint_migrates_without_mutating_input():

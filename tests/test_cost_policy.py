@@ -41,6 +41,16 @@ def test_local_only_admits_every_currently_verified_local_target():
     validate_cost_policy(_models(_target()), CostPolicy.LOCAL_ONLY, now=NOW)
 
 
+@pytest.mark.parametrize("policy", [CostPolicy.LOCAL_ONLY, CostPolicy.FREE_ONLY])
+def test_execit_cannot_meet_mandatory_constraints_even_with_local_evidence(policy):
+    models = _models(_target())
+    models["refactorer"] = _target(
+        transport="execit", model="ollama/qwen3.5:4b", endpoint_url="http://127.0.0.1:11434/v1",
+    )
+    with pytest.raises(InferencePolicyError, match=f"refactorer.*{policy.value}"):
+        validate_cost_policy(models, policy, now=NOW)
+
+
 def test_local_only_rejects_remote_target_before_any_provider_call():
     models = _models(_target(inference_location="remote", endpoint_url="https://models.example.test"))
 

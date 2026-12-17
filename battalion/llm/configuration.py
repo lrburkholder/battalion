@@ -94,6 +94,7 @@ class NodeLLMConfig:
     classification_source: str | None = None
     classification_observed_at: datetime | None = None
     classification_expires_at: datetime | None = None
+    transport: Literal["litellm", "execit"] = "litellm"
 
     def __post_init__(self) -> None:
         if not isinstance(self.model, str) or not self.model.strip():
@@ -101,6 +102,8 @@ class NodeLLMConfig:
         self.model = self.model.strip()
         if "://" in self.model or any(c.isspace() for c in self.model):
             raise InferenceConfigurationError("model must be an identifier, not a URL or whitespace-separated value")
+        if self.transport not in ("litellm", "execit"):
+            raise InferenceConfigurationError("transport must be litellm or execit")
         if self.max_retries < 0:
             raise InferenceConfigurationError("max_retries must be >= 0")
         if self.inference_location not in {"local", "remote", "unknown"}:
@@ -176,6 +179,8 @@ class NodeLLMConfig:
 
     def request_params(self) -> dict[str, Any]:
         """Resolve secrets only at the call boundary; never mutate configuration."""
+        if self.transport != "litellm":
+            raise InferenceConfigurationError("ExecIt resolves its own credential reference")
         params = deepcopy(self.extra_params)
         if self.endpoint_url:
             params["api_base"] = self.endpoint_url
@@ -207,7 +212,7 @@ class NodeLLMConfig:
 
     def validation_identity(self) -> tuple[Any, ...]:
         """Effective request settings, without credentials or display metadata."""
-        return (self.model, self.endpoint_url, self.temperature,
+        return (self.transport, self.model, self.endpoint_url, self.temperature,
                 self.extra_params, self.api_key_env, self.is_keyless)
 
 

@@ -12,6 +12,7 @@ from uuid import UUID
 import typer
 from pydantic import ValidationError
 
+from battalion.llm.usage import display_tokens
 from battalion.admission_presentation import (
     render_workflow_admission,
     render_workflow_admission_history,
@@ -62,7 +63,7 @@ from battalion.progress import ProgressDisplay
 from battalion.state.models import RunState, RunStatus
 from battalion.recovery import assess_recovery
 from battalion.config import load_config, DEFAULT_CONFIG_PATH
-from battalion.llm.litellm_client import ModelDiversityError
+from battalion.llm.client import ModelDiversityError
 from battalion.setup import (
     InferenceConfigurationError,
     parse_role_options,
@@ -205,7 +206,7 @@ def _print_status(
                 typer.echo(
                     f"  {phase['phase']} [{', '.join(phase['models'])}]: "
                     f"{phase['calls']} call(s), "
-                    f"{phase['input_tokens']} in / {phase['output_tokens']} out, "
+                    f"{display_tokens(phase['input_tokens'])} in / {display_tokens(phase['output_tokens'])} out, "
                     f"{phase['streamed_reasoning_characters']} reasoning chars / "
                     f"{phase['streamed_content_characters']} content chars, "
                     f"{known}"
@@ -217,7 +218,7 @@ def _print_status(
                 known += f"; {summary['unknown_cost_calls']} unknown"
             typer.echo(
                 f"  Total: {summary['calls']} call(s), "
-                f"{summary['input_tokens']} in / {summary['output_tokens']} out, "
+                f"{display_tokens(summary['input_tokens'])} in / {display_tokens(summary['output_tokens'])} out, "
                 f"{summary['streamed_reasoning_characters']} reasoning chars / "
                 f"{summary['streamed_content_characters']} content chars, "
                 f"{known}"
@@ -677,6 +678,7 @@ def setup(
     canonical_model_family: list[str] = typer.Option([], "--canonical-model-family", help="ROLE=FAMILY; required for endpoint-configured Driver and Reviewer."),
     api_key_env: list[str] = typer.Option([], "--api-key-env", help="ROLE=ENV_VAR; credential variable name, never its value."),
     keyless: list[str] = typer.Option([], "--keyless", help="ROLE=true|false|auto; authentication setting independent of inference location."),
+    transport: list[str] = typer.Option([], "--transport", help="ROLE=litellm|execit. Defaults to litellm."),
     backend: list[str] = typer.Option([], "--backend", help="ROLE=NAME; non-secret server identifier."),
     cost_policy: str | None = typer.Option(None, "--cost-policy", help="local-only, free-only, or paid-capable (default)."),
     cost_classification: list[str] = typer.Option([], "--cost-classification", help="ROLE=local|verified-free|paid|unknown."),
@@ -700,6 +702,7 @@ def setup(
                 "canonical_model_family": canonical_model_family,
                 "api_key_env": api_key_env,
                 "keyless": keyless,
+                "transport": transport,
                 "backend": backend,
                 "cost_classification": cost_classification,
                 "classification_source": classification_source,

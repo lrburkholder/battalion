@@ -20,7 +20,7 @@ _EXPORTS = {
     "run_ticket": ("battalion.graph", "run_ticket"),
     "resume_ticket": ("battalion.graph", "resume_ticket"),
     "ModelDiversityError": (
-        "battalion.llm.litellm_client",
+        "battalion.llm.client",
         "ModelDiversityError",
     ),
     "RunState": ("battalion.state.models", "RunState"),

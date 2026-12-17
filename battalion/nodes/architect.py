@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from battalion.artifact_targets import ArchitectHandoffCandidate
 from battalion.execution import record_architect_handoff
-from battalion.llm.litellm_client import NodeLLMConfig, call_llm
+from battalion.llm.client import NodeLLMConfig, call_llm
 from battalion.llm.response import extract_content
 from battalion.nodes.errors import (
     RoleOutputError,

@@ -176,11 +176,14 @@ There is no public GitHub Release as of 2026-08-30. Until one exists, use only a
 
 ## Configure Models
 
-Battalion can use local or remote inference through LiteLLM. Credentials are supplied through environment variables, not project configuration.
+Battalion uses LiteLLM by default. On Python 3.14, this branch adds
+[ExecIt 0.1.0.dev0](docs/getting-started.md#execit-development-wheel) for
+explicitly selected OpenAI, Ollama and Groq targets. Set `transport: execit`
+on each participating role. Keep API keys in environment variables.
 
 Driver and Reviewer must use different model identities. BTN-52 branch support adds endpoint URLs, inference-location declarations, canonical model families, and environment-variable credential references. Setup preserves complete role configurations and checks each distinct effective target. Passing connectivity checks does not guarantee that a model can successfully perform its Battalion role. See [local and custom inference setup](docs/getting-started.md#local-and-custom-inference-endpoints) for configuration and compatibility details.
 
-The [Getting Started model setup](docs/getting-started.md#4-choose-models-and-validate-configuration-live-provider-step) walks through configuration. The [data-handling guide](docs/data-handling.md#model-context) explains what each role may send to its model.
+The [Getting Started model setup](docs/getting-started.md#4-choose-models-and-validate-setup) walks through configuration. The [data-handling guide](docs/data-handling.md#model-context) explains what each role may send to its model.
 
 ## Run Battalion
 
@@ -398,7 +401,7 @@ The main implementation areas are:
 | `battalion.artifact_target_runtime` | Mandatory pre-Driver sealing/revalidation with exact checkpoint authorization and Actor-authorized correction/return/cancel operations; client intake remains in progress and compact dispatch requires its own executor |
 | `battalion.context` | Bounded model context assembly |
 | `battalion.scope` | Mechanical write-scope enforcement |
-| `battalion.llm` | Per-role model access through LiteLLM |
+| `battalion.llm` | Per-role inference through LiteLLM or ExecIt |
 | `battalion.nodes` | Architect, Driver, Reviewer, Refactorer, and Recon roles |
 | `battalion.graph` | LangGraph workflow wiring and interrupts |
 | `battalion.interrupts` | Interrupt triggers and budget tracking |
@@ -444,7 +447,7 @@ Battalion's main dependencies are:
 - Python 3.11+
 - LangGraph
 - Pydantic
-- LiteLLM
+- LiteLLM and optional ExecIt 0.1.0.dev0
 - Typer
 - PyYAML
 - pytest for development and testing

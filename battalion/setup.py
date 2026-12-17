@@ -6,8 +6,7 @@ battalion.config.yaml:
 
   1. Reads the existing config (if any) so only the specified changes land.
   2. Resolves a model for each node (CLI override > existing > prompt > default).
-  3. Normalizes each model to its explicit "provider/model" form via litellm's
-     own provider detection, so "gpt-4o-mini" becomes "openai/gpt-4o-mini".
+  3. Normalizes LiteLLM names and preserves explicitly selected ExecIt targets.
   4. Enforces BTN-14 model diversity (Driver != Reviewer) automatically.
   5. Verifies an API key is available for every provider that needs one.
   6. Validates live connectivity to each configured model with a minimal
@@ -30,11 +29,13 @@ from urllib.request import Request, urlopen
 
 from battalion.config import DEFAULT_CONFIG_PATH, save_config
 from battalion.disclosure import DATA_HANDLING_URL
-from battalion.llm.litellm_client import ModelDiversityError, _silence_litellm_output
+from battalion.llm.client import InfraFailure, ModelDiversityError
+from battalion.llm.litellm_client import _silence_litellm_output
+from battalion.llm import execit_client
 from battalion.llm.configuration import (
     InferenceConfigurationError, NodeLLMConfig, validate_model_diversity,
 )
-from battalion.llm.cost_policy import CostPolicy, InferencePolicyError, validate_cost_policy
+from battalion.llm.cost_policy import CostPolicy, InferencePolicyError, cost_policy_context, validate_cost_policy
 
 
 class ProviderNotDetected(Exception):
@@ -181,11 +182,22 @@ def validate_connectivity(
     tests can fake the provider round-trip; it must accept the same kwargs a
     litellm completion call does. Raises ConnectivityCheckFailed on any error.
     """
+    target = config or NodeLLMConfig(model=model)
+    if target.transport == "execit":
+        if completion_fn is not None or api_key is not None or model != target.model:
+            raise InferenceConfigurationError("ExecIt probes require the configured target and credential reference")
+        try:
+            execit_client.execute("setup", target, [], probe=True)
+        except InfraFailure as exc:
+            raise ConnectivityCheckFailed(
+                f"Connectivity check failed for {model} ({exc.last_error})"
+            ) from None
+        return
+
     import litellm
 
     _silence_litellm_output()
     fn = completion_fn or litellm.completion
-    target = config or NodeLLMConfig(model=model)
     kwargs: dict[str, Any] = {
         **target.request_params(),
         "model": model,
@@ -307,11 +319,13 @@ def run_setup(
             requested = prompt(f"Model for {node} (e.g. gpt-4o-mini)", default) if prompt else default
             requested = requested or default
         requested = NodeLLMConfig(model=requested).model
-        name, provider = detect_provider(requested)
-        normalized = _normalized_model_string(name, provider)
-        if "model" in data:
-            old_name, old_provider = detect_provider(data["model"])
-            if normalized != _normalized_model_string(old_name, old_provider):
+        transport = changes.get("transport", data.get("transport", "litellm"))
+        normalized = requested if transport == "execit" else _normalized_model_string(*detect_provider(requested))
+        if "model" in data and data["model"] != normalized:
+            previous = data["model"]
+            if data.get("transport") != "execit":
+                previous = _normalized_model_string(*detect_provider(previous))
+            if normalized != previous:
                 data.pop("canonical_model_family", None)
         if "endpoint_url" in changes and isinstance(data.get("extra_params"), dict):
             data["extra_params"].pop("api_base", None)
@@ -347,8 +361,19 @@ def run_setup(
     except InferencePolicyError as exc:
         raise InferenceConfigurationError(str(exc)) from exc
 
+    # Check every target before resolving any secret or starting a probe.
+    probes = {
+        node: execit_client.setup_request(target, effective_cost_policy)
+        for node, target in configs.items() if target.transport == "execit"
+    }
     keys: dict[str, str | None] = {}
     for node, target in configs.items():
+        if node in probes:
+            reference = probes[node].credential
+            if reference and not os.environ.get(reference):
+                raise MissingApiKey(f"Set {reference} in the environment and rerun setup.")
+            keys[node] = None
+            continue
         params = target.request_params()
         key = params.get("api_key")
         if key is None:
@@ -367,10 +392,12 @@ def run_setup(
             if identity in validated:
                 continue
             endpoint = target.endpoint_url or "provider default"
-            echo(f"Validating connectivity: {target.model} at {endpoint} (inference: {target.inference_location}) ...")
+            echo(f"Validating connectivity: {target.model} at {endpoint} "
+                 f"(inference: {target.inference_location}, transport: {target.transport}) ...")
             if (target.backend or "").casefold() == "freellmapi":
                 validate_openai_compatible_model_catalog(target, keys[node])
-            validate_connectivity(target.model, api_key=keys[node], completion_fn=completion_fn, config=target)
+            with cost_policy_context(effective_cost_policy):
+                validate_connectivity(target.model, api_key=keys[node], completion_fn=completion_fn, config=target)
             validated.append(identity)
             echo(f"  ok: {target.model}")
 
